@@ -197,10 +197,10 @@ test action runs updater checks in CI and adds the interactive Windows suites
 locally. The installer package test action runs the existing Python cases through
 pytest. CI calls the same test launcher for the repository and installer suites.
 Python tooling uses the locked Python 3.14 environment under `scripts`.
-SDLC and CI pass --temporary-root with their scoped task directory. The runner
+SDLC and CI pass `--temporary-root` with their scoped task directory. The runner
 uses that directory directly. Standalone calls without the argument keep the
-existing CERATOPS_TASK_TEMP_ROOT shared-base behavior, defaulting to
-<repo-parent>/tmp and appending the primary repository and checkout names.
+existing `CERATOPS_TASK_TEMP_ROOT` shared-base behavior, defaulting to
+`<repo-parent>/tmp` and appending the primary repository and checkout names.
 The installer runner asks pytest to remove its numbered directories on exit,
 then removes empty pytest parents under that checkout's scratch root. The
 updater suite removes its private scratch directory when it finishes.
