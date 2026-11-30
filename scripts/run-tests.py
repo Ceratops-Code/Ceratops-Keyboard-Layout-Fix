@@ -10,9 +10,9 @@ overwrites a valid failed or interrupted attempt. CI runs the noninteractive
 updater suite; a local Windows run also requires the desktop suites. The installer
 suite uses pytest to preserve the existing unittest cases.
 
-The caller may select the shared temporary base with CERATOPS_TASK_TEMP_ROOT.
-Otherwise the base is <repo-parent>/tmp. Scratch always adds
-<repo-name>/<checkout-name> beneath that base. The installer suite asks pytest
+SDLC and CI pass --temporary-root for an already scoped caller-owned task directory.
+Without that argument, CERATOPS_TASK_TEMP_ROOT selects the shared base, defaulting
+to <repo-parent>/tmp; the runner adds <repo-name>/<checkout-name> beneath it. The installer suite asks pytest
 to remove its numbered scratch on exit and removes empty pytest parents there.
 The updater suite owns and removes its private subdirectory. Bytecode and
 pytest's persistent cache are disabled. Final result receipts remain caller-owned.
@@ -71,18 +71,20 @@ def execution_profile(suite: str) -> str:
     return "desktop"
 
 
-def task_temp_root() -> pathlib.Path:
-    """Add repository and checkout identity to the shared temporary base.
+def task_temp_root(temporary_root: str | None = None) -> pathlib.Path:
+    """Use an explicit task root or scope the legacy shared temporary base.
 
-    Git identifies the primary repository even from a linked worktree. Resolve
-    that identity before any scratch writes so a configured base cannot bypass
-    project isolation or send different checkouts to the same pytest directory.
+    Resolve Git identity before scratch writes. Explicit task roots are scoped
+    by the caller; legacy shared bases receive repository and checkout identity
+    here so different checkouts cannot share their pytest directory.
     """
     command = ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"]
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
     if result.returncode:
         raise ValueError(child_failure(command, result.returncode, result.stdout, result.stderr))
     primary = pathlib.Path(result.stdout.strip()).parent
+    if temporary_root is not None:
+        return pathlib.Path(temporary_root).absolute()
     selected = os.environ.get("CERATOPS_TASK_TEMP_ROOT")
     base = pathlib.Path(selected).absolute() if selected else primary.parent / "tmp"
     return base / primary.name / ROOT.name
@@ -127,7 +129,7 @@ def execute_check(
     args: argparse.Namespace, targets: list[str], inherited: list[str], checks: list[dict[str, Any]],
 ) -> int:
     """Stop at the first failed effect and retain each actual suite outcome."""
-    temporary = task_temp_root()
+    temporary = task_temp_root(args.temporary_root)
     commands = test_commands(args, targets, temporary)
     temporary.mkdir(parents=True, exist_ok=True)
     environment = os.environ.copy()
@@ -180,6 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("targets", nargs="*", help="Repository-relative test files or directories.")
     parser.add_argument("--suite", choices=("repository", "installer"), default="repository")
+    parser.add_argument("--temporary-root", help="Caller-owned task directory; legacy shared-base defaults apply when omitted.")
     parser.add_argument("--pytest-arg", action="append", default=[], help="Repeat using --pytest-arg=VALUE.")
     add_result_arguments(parser)
     args = parser.parse_args(argv)
