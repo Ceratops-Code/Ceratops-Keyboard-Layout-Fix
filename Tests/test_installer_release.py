@@ -549,6 +549,9 @@ class TaskTempRootTests(unittest.TestCase):
                         expected = (selected if configured else primary.parent / "tmp") / primary.name / checkout.name
                         self.assertEqual(runner.task_temp_root(), expected)
                         self.assertEqual(runner.task_temp_root(), expected)
+                        explicit = selected / "caller-task"
+                        self.assertEqual(runner.task_temp_root(str(explicit)), explicit)
+                        self.assertEqual(runner.task_temp_root(str(explicit)), explicit)
 
     def test_failed_repository_lookup_creates_no_scratch_or_test_process(self) -> None:
         with tempfile.TemporaryDirectory(prefix="root-check-", dir=TASK_TEMP_ROOT) as directory:
@@ -564,14 +567,18 @@ class TaskTempRootTests(unittest.TestCase):
 
     def test_interrupted_runs_reuse_the_same_project_and_checkout_scope(self) -> None:
         for moment in ("before", "after"):
-            with self.subTest(moment=moment):
-                self.assert_interrupted_run_scope(moment)
+            for explicit in (False, True):
+                with self.subTest(moment=moment, explicit=explicit):
+                    self.assert_interrupted_run_scope(moment, explicit)
 
-    def assert_interrupted_run_scope(self, moment: str) -> None:
+    def assert_interrupted_run_scope(self, moment: str, explicit: bool = False) -> None:
         with tempfile.TemporaryDirectory(prefix="root-check-", dir=TASK_TEMP_ROOT) as directory:
             base = pathlib.Path(directory) / "shared-temp"
             primary = pathlib.Path(directory) / "Example-Project"
-            expected = base / primary.name / REPOSITORY.name
+            expected = base / "caller-task" if explicit else base / primary.name / REPOSITORY.name
+            arguments = ["--suite", "installer"]
+            if explicit:
+                arguments.extend(["--temporary-root", str(expected)])
             interrupted = True
 
             def launch(command: list[str], **options: Any) -> subprocess.CompletedProcess[str]:
@@ -590,14 +597,14 @@ class TaskTempRootTests(unittest.TestCase):
                  mock.patch.object(runner.subprocess, "run", side_effect=launch), \
                  contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaises(KeyboardInterrupt):
-                    runner.main(["--suite", "installer"])
+                    runner.main(arguments)
                 self.assertFalse((expected / "pytest-of-fixture").exists())
                 interrupted = False
-                self.assertEqual(runner.main(["--suite", "installer"]), 0)
-                self.assertEqual(runner.main(["--suite", "installer"]), 0)
+                self.assertEqual(runner.main(arguments), 0)
+                self.assertEqual(runner.main(arguments), 0)
             self.assertEqual((expected / "child-effect.txt").read_text(encoding="utf-8"), "completed")
             self.assertFalse((expected / "pytest-of-fixture").exists())
-            self.assertEqual([path.name for path in base.iterdir()], [primary.name])
+            self.assertEqual([path.name for path in base.iterdir()], ["caller-task" if explicit else primary.name])
 
 
 class TestRunnerTests(unittest.TestCase):
