@@ -299,9 +299,9 @@ class BuildTests(unittest.TestCase):
             self.build()
         self.assertEqual(self.compiler_calls(), [])
 
-    def test_release_local_uses_the_shared_release_pool(self) -> None:
+    def test_integ_uses_the_shared_release_pool(self) -> None:
         with mock.patch.object(release, "git_output", side_effect=[
-            str(self.root / ".git"), str(self.root / ".git"), "release/local",
+            str(self.root / ".git"), str(self.root / ".git"), "integ",
         ]):
             scratch, output = release.build_store(self.root, self.version)
         self.assertEqual(scratch, self.store)

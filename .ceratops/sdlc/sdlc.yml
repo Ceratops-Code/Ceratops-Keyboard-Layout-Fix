@@ -1,4 +1,4 @@
-version: 5
+version: 6
 kind: ceratops-sdlc
 repository:
   tools:
@@ -81,53 +81,64 @@ repository:
           requires:
             tools: [node, npm]
           validation-tools: [npm-markdown-lint]
-          check-results:
-            result-owner: operation
-            product-inputs: ['**/*.md']
-            check-inputs: [.ceratops/sdlc/sdlc.yml, scripts/package.json, scripts/.markdownlint.json]
-            dependencies: [scripts/package-lock.json]
-            tools: [node, npm]
+          result-reusal:
+            tracked-files: ['**/*.md']
+            tracked-setup-files:
+              - ".ceratops/sdlc/sdlc.yml"
+              - "scripts/package.json"
+              - "scripts/.markdownlint.json"
+              - required: "scripts/package-lock.json"
+            tracked-tools: [node, npm]
           steps:
             - run: [npm, --prefix, scripts, run, lint:markdown]
         ruff:
           requires:
             tools: [uv, python]
           validation-tools: [ruff]
-          check-results:
-            result-owner: operation
-            product-inputs: ['**/*.py', '**/*.pyi', '**/*.ipynb']
-            check-inputs: [.ceratops/sdlc/sdlc.yml, scripts/pyproject.toml, .gitignore, '**/.gitignore']
-            dependencies: [scripts/uv.lock]
-            environment: [UV_OFFLINE, UV_PYTHON, UV_PYTHON_PREFERENCE]
-            tools: [uv, python]
+          result-reusal:
+            tracked-files: ['**/*.py', '**/*.pyi', '**/*.ipynb']
+            tracked-setup-files:
+              - ".ceratops/sdlc/sdlc.yml"
+              - "scripts/pyproject.toml"
+              - ".gitignore"
+              - "**/.gitignore"
+              - required: "scripts/uv.lock"
+            tracked-env-variables: [UV_OFFLINE, UV_PYTHON, UV_PYTHON_PREFERENCE]
+            tracked-tools: [uv, python]
           steps:
             - run: [uv, run, --project, scripts, --locked, python, -m, ruff, check, ., --config, scripts/pyproject.toml]
         mypy:
           requires:
             tools: [uv, python]
           validation-tools: [mypy]
-          check-results:
-            result-owner: operation
-            product-inputs: ['**/*.py', '**/*.pyi', '**/*.ipynb']
-            check-inputs: [.ceratops/sdlc/sdlc.yml, scripts/pyproject.toml, .gitignore, '**/.gitignore']
-            dependencies: [scripts/uv.lock]
-            environment: [UV_OFFLINE, UV_PYTHON, UV_PYTHON_PREFERENCE, MYPYPATH]
-            tools: [uv, python]
+          result-reusal:
+            tracked-files: ['**/*.py', '**/*.pyi', '**/*.ipynb']
+            tracked-setup-files:
+              - ".ceratops/sdlc/sdlc.yml"
+              - "scripts/pyproject.toml"
+              - ".gitignore"
+              - "**/.gitignore"
+              - required: "scripts/uv.lock"
+            tracked-env-variables: [UV_OFFLINE, UV_PYTHON, UV_PYTHON_PREFERENCE, MYPYPATH]
+            tracked-tools: [uv, python]
           steps:
             - run: [uv, run, --project, scripts, --locked, python, -m, mypy, --config-file, scripts/pyproject.toml]
         actionlint:
           requires:
             tools: [uv, python]
           validation-tools: [actionlint]
-          check-results:
-            result-owner: operation
-            product-inputs: [.github/workflows/*.yml, .github/workflows/*.yaml, .github/actions/**]
-            check-inputs: [.ceratops/sdlc/sdlc.yml, scripts/pyproject.toml, scripts/run-actionlint.py, .github/actionlint.yaml,
-                  .github/actionlint.yml]
-            dependencies: [scripts/uv.lock]
-            environment: [UV_OFFLINE, UV_PYTHON, UV_PYTHON_PREFERENCE, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH,
+          result-reusal:
+            tracked-files: [.github/workflows/*.yml, .github/workflows/*.yaml, .github/actions/**]
+            tracked-setup-files:
+              - ".ceratops/sdlc/sdlc.yml"
+              - "scripts/pyproject.toml"
+              - "scripts/run-actionlint.py"
+              - ".github/actionlint.yaml"
+              - ".github/actionlint.yml"
+              - required: "scripts/uv.lock"
+            tracked-env-variables: [UV_OFFLINE, UV_PYTHON, UV_PYTHON_PREFERENCE, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH,
                   GITHUB_ACTIONS]
-            tools: [uv, python]
+            tracked-tools: [uv, python]
           steps:
             - run: [uv, run, --project, scripts, --locked, python, scripts/run-actionlint.py]
         tests:
@@ -234,8 +245,9 @@ deliverables:
               requires:
                 tools: []
               no-op: Repository tests run separately; the desktop hotkey check runs locally before release.
-        install:
+        deploy:
           requires:
             tools: [uv, windows]
+          parameters: [artifacts]
           steps:
-            - run: [uv, run, --project, scripts, --locked, python, scripts/release-installer.py, install, --accepted-artifacts, '{artifacts}']
+            - run: [uv, run, --project, scripts, --locked, python, scripts/release-installer.py, install, --accepted-artifacts, "{{parameters.artifacts}}"]
