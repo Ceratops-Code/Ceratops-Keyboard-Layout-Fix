@@ -196,7 +196,7 @@ repository
 test action runs updater checks in CI and adds the interactive Windows suites
 locally. The installer package test action runs the existing Python cases through
 pytest. CI calls the same test launcher for the repository and installer suites.
-Python tooling uses the locked Python 3.14 environment under `scripts`.
+Python tooling uses the locked environment declared in `scripts/pyproject.toml`.
 SDLC and CI pass `--temporary-root` with their scoped task directory. The runner
 uses that directory directly. Standalone calls without the argument keep the
 existing `CERATOPS_TASK_TEMP_ROOT` shared-base behavior, defaulting to
