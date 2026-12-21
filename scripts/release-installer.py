@@ -97,7 +97,7 @@ def build_store(root: pathlib.Path, version: str) -> tuple[pathlib.Path, pathlib
     primary = common.parent
     scratch = primary.parent / "tmp" / primary.name / checkout / "_installer-build" / PACKAGE
     artifact_root = common / "ceratops" / "artifacts"
-    pool = artifact_root / "beta-stable" if branch == "release/local" else artifact_root / "worktrees" / checkout
+    pool = artifact_root / "beta-stable" if branch == "integ" else artifact_root / "worktrees" / checkout
     bundle = pool / "members" / "packages" / PACKAGE / version / "native"
     if any(path.resolve() != path or path.is_symlink() or path.is_junction() for path in (scratch, bundle)):
         raise ReleaseError("The installer scratch and artifact paths must be canonical directories.")
