@@ -30,10 +30,9 @@ if A_Args.Length = 4 && A_Args[1] = "--write-event" {
         ExitApp(1)
     }
 }
-InitializeAppEventLog(A_Args.Length && A_Args[1] = "--service" ? "service"
-    : A_Args.Length && A_Args[1] = "--force-restart" ? "recovery" : "setup")
 if A_Args.Length = 2 && A_Args[1] = "--prepare-upgrade" {
     try {
+        InitializeAppEventLog("setup")
         if !A_IsAdmin || !RegExMatch(A_Args[2], "i)^[a-z]:\\")
             throw Error("Upgrade preparation requires an elevated installer and an absolute installation path.")
         fullPath := Buffer(65536, 0)
@@ -45,11 +44,13 @@ if A_Args.Length = 2 && A_Args[1] = "--prepare-upgrade" {
         WriteAppEvent("INFO", "upgrade.prepared")
         ExitApp(0)
     } catch Error as failure {
-        WriteAppError("upgrade.prepare-failed", failure)
-        FileAppend(failure.Message "`n", "**", "UTF-8")
+        ; Setup waits for this helper and launches it without standard error.
+        try WriteAppError("upgrade.prepare-failed", failure)
         ExitApp(1)
     }
 }
+InitializeAppEventLog(A_Args.Length && A_Args[1] = "--service" ? "service"
+    : A_Args.Length && A_Args[1] = "--force-restart" ? "recovery" : "setup")
 if A_Args.Length = 1 && A_Args[1] = "--force-restart" {
     if !A_IsAdmin {
         try Run('*RunAs "' A_AhkPath '" /script "' A_ScriptFullPath
