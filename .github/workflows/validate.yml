@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  validate-repository:
+  repository-checks:
     if: ${{ !(github.event_name == 'pull_request') || !contains(fromJSON('["dependabot","dependabot[bot]","renovate","renovate[bot]"]'), github.event.pull_request.user.login) }}
     timeout-minutes: 90
     name: validate-repository
