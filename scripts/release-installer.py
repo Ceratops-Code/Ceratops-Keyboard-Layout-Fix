@@ -340,7 +340,7 @@ def find_release_by_tag(root: pathlib.Path, repository: str, tag: str) -> Any:
 
 
 def publish_installer(root: pathlib.Path, bundle: pathlib.Path, record: Mapping[str, Any], commit: str) -> None:
-    """Resume matching drafts; an already-published matching release is success."""
+    """Resume matching drafts and check GitHub's signed release record before reporting success."""
     repository = run_command(["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"], root).stdout.decode().strip()
     tag = f"v{record['version']}"
     # Missing refs return 404; the commits endpoint reports an unknown tag as
@@ -376,6 +376,8 @@ def publish_installer(root: pathlib.Path, bundle: pathlib.Path, record: Mapping[
     tag_commit = github_json(root, f"repos/{repository}/commits/{tag}")
     if release["draft"] or tag_commit["sha"] != commit or release_assets_match(release, record["artifacts"]) != set(record["artifacts"]):
         raise ReleaseError("GitHub has not completed the expected release publication.")
+    # Publication is irreversible. A retry checks the existing release without uploading again.
+    run_command(["gh", "release", "verify", tag, "--repo", repository], root)
 
 
 def main() -> int:
