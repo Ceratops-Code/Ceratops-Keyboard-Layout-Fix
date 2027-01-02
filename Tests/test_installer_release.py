@@ -399,6 +399,8 @@ class FakeGitHub:
         self.creations = 0
         self.publications = 0
         self.uploads: list[str] = []
+        self.attestation_checks: list[list[str]] = []
+        self.fail_attestation = False
         self.fail_upload: int | None = None
         self.requests: list[str] = []
         self.other_releases: list[dict[str, Any]] = []
@@ -450,6 +452,13 @@ class FakeGitHub:
         if argv[:3] == ["gh", "repo", "view"]:
             return subprocess.CompletedProcess(argv, 0, b"example/keyboard\n", b"")
         assert self.release is not None
+        if argv[:3] == ["gh", "release", "verify"]:
+            if self.release["draft"]:
+                raise AssertionError("The release must be published before checking its attestation.")
+            self.attestation_checks.append(argv)
+            if self.fail_attestation:
+                raise release.ReleaseError("attestation unavailable")
+            return subprocess.CompletedProcess(argv, 0, b"", b"")
         name = pathlib.Path(argv[4]).name
         self.uploads.append(name)
         if self.fail_upload == len(self.uploads):
@@ -474,6 +483,9 @@ class PublishTests(unittest.TestCase):
 
     def test_new_release_is_published_only_after_both_uploads(self) -> None:
         self.publish()
+        self.assertEqual(self.github.attestation_checks, [
+            ["gh", "release", "verify", "v1.0.10", "--repo", "example/keyboard"]
+        ])
         self.assertEqual(self.github.creations, 1)
         self.assertEqual(self.github.publications, 1)
         self.assertEqual(set(self.github.uploads), set(self.record["artifacts"]))
@@ -498,8 +510,13 @@ class PublishTests(unittest.TestCase):
         self.assertTrue(any("page=2" in endpoint for endpoint in self.github.requests))
 
     def test_matching_published_release_has_no_repeated_side_effects(self) -> None:
+        self.github.fail_attestation = True
+        with self.assertRaisesRegex(release.ReleaseError, "attestation unavailable"):
+            self.publish()
+        self.github.fail_attestation = False
         self.publish()
         self.publish()
+        self.assertEqual(len(self.github.attestation_checks), 3)
         self.assertEqual(self.github.creations, 1)
         self.assertEqual(self.github.publications, 1)
         self.assertEqual(len(self.github.uploads), 2)
